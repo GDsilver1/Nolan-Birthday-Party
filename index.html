@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Nolan Death</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: #fff;
+      text-align: center;
+      padding-top: 80px;
+    }
+    #timer {
+      font-size: 4rem;
+      margin-bottom: 20px;
+    }
+    button {
+      padding: 12px 24px;
+      font-size: 1.2rem;
+      background: #28a745;
+      border: none;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #555;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Nolan Death</h1>
+  <div id="timer">Loading…</div>
+  <button id="addBtn">Spare Nolan 15 minutes</button>
+
+  <script>
+    const supabase = supabase.createClient(
+      "https://iqykcckwhwwkgkzizxvj.supabase.co",
+      "sb_publishable_N0fOobUuM59PdgPg0-FYxQ_OjOM0h31"
+    );
+
+    const timerEl = document.getElementById("timer");
+    const addBtn = document.getElementById("addBtn");
+
+    let endTime = null;
+
+    function format(seconds) {
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = seconds % 60;
+      return (
+        String(h).padStart(2, "0") + ":" +
+        String(m).padStart(2, "0") + ":" +
+        String(s).padStart(2, "0")
+      );
+    }
+
+    async function loadTimer() {
+      const { data } = await supabase
+        .from("timer_state")
+        .select("end_time")
+        .eq("id", 1)
+        .single();
+
+      endTime = new Date(data.end_time);
+    }
+
+    function tick() {
+      if (!endTime) return;
+
+      const now = new Date();
+      const diff = Math.floor((endTime - now) / 1000);
+
+      if (diff <= 0) {
+        timerEl.textContent = "00:00:00";
+        return;
+      }
+
+      timerEl.textContent = format(diff);
+    }
+
+    async function addTime() {
+      const newEnd = new Date(endTime.getTime() + 15 * 60 * 1000);
+
+      await supabase
+        .from("timer_state")
+        .update({ end_time: newEnd.toISOString() })
+        .eq("id", 1);
+    }
+
+    addBtn.onclick = addTime;
+
+    // Subscribe to realtime updates
+    supabase
+      .channel("timer_updates")
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "timer_state" },
+        (payload) => {
+          endTime = new Date(payload.new.end_time);
+        }
+      )
+      .subscribe();
+
+    // Start
+    loadTimer();
+    setInterval(tick, 1000);
+  </script>
+
+</body>
+</html>
